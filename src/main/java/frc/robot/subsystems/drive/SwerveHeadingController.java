@@ -9,6 +9,7 @@ import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.wpilibj.Timer;
 import frc.robot.Constants.HeadingControllerConstants;
 import frc.robot.util.LoggedTunableNumber;
+import org.littletonrobotics.junction.LoggedRobot;
 import org.littletonrobotics.junction.Logger;
 
 /**
@@ -127,9 +128,7 @@ public class SwerveHeadingController {
         }
 
         // Clamp output to valid range
-        double clampedSnap = MathUtil.clamp(snapOutput, -1.0, 1.0);
-        logCSV(currentHeadingDegrees, clampedSnap);
-        return clampedSnap;
+        return MathUtil.clamp(snapOutput, -1.0, 1.0);
 
       case MAINTAIN:
         // Calculate output with lower gains
@@ -143,9 +142,7 @@ public class SwerveHeadingController {
         }
 
         // Clamp output to valid range
-        double clampedMaintain = MathUtil.clamp(maintainOutput, -1.0, 1.0);
-        logCSV(currentHeadingDegrees, clampedMaintain);
-        return clampedMaintain;
+        return MathUtil.clamp(maintainOutput, -1.0, 1.0);
 
       default:
         return 0.0;
@@ -212,49 +209,6 @@ public class SwerveHeadingController {
     m_loggingMaxAngularVelocity = maxAngularVelocity;
     m_loggingMeasuredOmega = measuredOmegaRadPerSec;
   }
-  
-  /** Print one CSV data line with all heading controller state. */
-  private void logCSV(double currentHeadingDegrees, double totalOutput) {
-    if (!m_csvHeaderPrinted) {
-      System.out.println(
-          "HDG_CSV,timestamp_s,state,goal_deg,current_deg,error_deg,"
-              + "kP,kD,p_output,d_approx,total_output,"
-              + "omega_cmd_radps,omega_actual_radps");
-      m_csvHeaderPrinted = true;
-      m_lastErrorDeg = getError();
-      m_lastTimestamp = Timer.getFPGATimestamp();
-    }
-
-    double now = Timer.getFPGATimestamp();
-    double dt = now - m_lastTimestamp;
-    double errorDeg = getError();
-
-    // Approximate P and D contributions
-    double kP = m_pidController.getP();
-    double kD = m_pidController.getD();
-    double pOutput = kP * errorDeg;
-    double dApprox = (dt > 0.001) ? kD * (errorDeg - m_lastErrorDeg) / dt : 0.0;
-
-    double omegaCmd = totalOutput * m_loggingMaxAngularVelocity;
-
-    System.out.printf(
-        "HDG_CSV,%.4f,%s,%.2f,%.2f,%.2f,%.5f,%.5f,%.5f,%.5f,%.5f,%.4f,%.4f%n",
-        now,
-        m_state.toString(),
-        m_goalDegrees,
-        currentHeadingDegrees,
-        errorDeg,
-        kP,
-        kD,
-        pOutput,
-        dApprox,
-        totalOutput,
-        omegaCmd,
-        m_loggingMeasuredOmega);
-
-    m_lastErrorDeg = errorDeg;
-    m_lastTimestamp = now;
-  }
 
   /** Log telemetry data via AdvantageKit. Call this from a subsystem's periodic() method */
   public void logTelemetry(double currentHeadingDegrees) {
@@ -265,7 +219,6 @@ public class SwerveHeadingController {
     Logger.recordOutput("HeadingController/AtGoal", isAtGoal());
     Logger.recordOutput("HeadingController/ActiveKP", m_pidController.getP());
     Logger.recordOutput("HeadingController/ActiveKD", m_pidController.getD());
-    // Note: P/D output components and omega values logged in logCSV() via driveWithHeadingLock
   }
 
   /** Log detailed CSV-style telemetry (call from driveWithHeadingLock each loop) */
