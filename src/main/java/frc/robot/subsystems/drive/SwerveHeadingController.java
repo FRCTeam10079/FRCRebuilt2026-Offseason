@@ -8,7 +8,6 @@ import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.wpilibj.Timer;
 import frc.robot.Constants.HeadingControllerConstants;
-import frc.robot.util.LoggedTunableNumber;
 import org.littletonrobotics.junction.Logger;
 
 /**
@@ -38,29 +37,9 @@ public class SwerveHeadingController {
 
   private double m_goalDegrees = 0.0;
 
-  // ==================== TUNABLE GAINS ====================
-  // Live-tunable via NetworkTables at /Tuning/HeadingController/*. Defaults come from
-  // HeadingControllerConstants so behavior is identical to the original code until a
-  // dashboard value is changed.
-  private static final LoggedTunableNumber snapKp =
-      new LoggedTunableNumber("HeadingController/SnapKp", HeadingControllerConstants.SNAP_KP);
-  private static final LoggedTunableNumber snapKi =
-      new LoggedTunableNumber("HeadingController/SnapKi", HeadingControllerConstants.SNAP_KI);
-  private static final LoggedTunableNumber snapKd =
-      new LoggedTunableNumber("HeadingController/SnapKd", HeadingControllerConstants.SNAP_KD);
-  private static final LoggedTunableNumber maintainKp = new LoggedTunableNumber(
-      "HeadingController/MaintainKp", HeadingControllerConstants.MAINTAIN_KP);
-  private static final LoggedTunableNumber maintainKi = new LoggedTunableNumber(
-      "HeadingController/MaintainKi", HeadingControllerConstants.MAINTAIN_KI);
-  private static final LoggedTunableNumber maintainKd = new LoggedTunableNumber(
-      "HeadingController/MaintainKd", HeadingControllerConstants.MAINTAIN_KD);
-
   // ==================== CSV LOGGING ====================
-  private boolean m_csvHeaderPrinted = false;
   private double m_lastErrorDeg = 0.0;
   private double m_lastTimestamp = 0.0;
-  private double m_loggingMaxAngularVelocity = 0.0;
-  private double m_loggingMeasuredOmega = 0.0;
 
   /** Creates a new SwerveHeadingController */
   public SwerveHeadingController() {
@@ -125,26 +104,11 @@ public class SwerveHeadingController {
    * @return Rotation output (-1 to 1), where positive is counter-clockwise
    */
   public double update(double currentHeadingDegrees) {
-    // Re-apply gains if any tunable value changed on the dashboard
-    LoggedTunableNumber.ifChanged(
-        this.hashCode(),
-        this::updateGains,
-        snapKp,
-        snapKi,
-        snapKd,
-        maintainKp,
-        maintainKi,
-        maintainKd);
-
     // Normalize input to -180 to 180 range
     currentHeadingDegrees = MathUtil.inputModulus(currentHeadingDegrees, -180, 180);
 
     // Handle state machine
     switch (m_state) {
-      case OFF:
-        m_csvHeaderPrinted = false;
-        return 0.0;
-
       case SNAP:
         // Calculate output with high gains
         double snapOutput = m_pidController.calculate(currentHeadingDegrees);
@@ -155,9 +119,7 @@ public class SwerveHeadingController {
         }
 
         // Clamp output to valid range
-        double clampedSnap = MathUtil.clamp(snapOutput, -1.0, 1.0);
-        logCSV(currentHeadingDegrees, clampedSnap);
-        return clampedSnap;
+        return MathUtil.clamp(snapOutput, -1.0, 1.0);
 
       case MAINTAIN:
         // Calculate output with lower gains
@@ -171,9 +133,7 @@ public class SwerveHeadingController {
         }
 
         // Clamp output to valid range
-        double clampedMaintain = MathUtil.clamp(maintainOutput, -1.0, 1.0);
-        logCSV(currentHeadingDegrees, clampedMaintain);
-        return clampedMaintain;
+        return MathUtil.clamp(maintainOutput, -1.0, 1.0);
 
       default:
         return 0.0;
@@ -204,11 +164,17 @@ public class SwerveHeadingController {
   private void updateGains() {
     switch (m_state) {
       case SNAP:
-        m_pidController.setPID(snapKp.get(), snapKi.get(), snapKd.get());
+        m_pidController.setPID(
+            HeadingControllerConstants.SNAP_KP,
+            HeadingControllerConstants.SNAP_KI,
+            HeadingControllerConstants.SNAP_KD);
         break;
 
       case MAINTAIN:
-        m_pidController.setPID(maintainKp.get(), maintainKi.get(), maintainKd.get());
+        m_pidController.setPID(
+            HeadingControllerConstants.MAINTAIN_KP,
+            HeadingControllerConstants.MAINTAIN_KI,
+            HeadingControllerConstants.MAINTAIN_KD);
         break;
 
       case OFF:
@@ -229,57 +195,6 @@ public class SwerveHeadingController {
     m_goalDegrees = 0.0;
   }
 
-  /** Set context values needed for CSV logging. Call each loop from driveWithHeadingLock. */
-  public void setLoggingContext(double maxAngularVelocity, double measuredOmegaRadPerSec) {
-    m_loggingMaxAngularVelocity = maxAngularVelocity;
-    m_loggingMeasuredOmega = measuredOmegaRadPerSec;
-  }
-
-  /** Print one CSV data line with all heading controller state. */
-  private void logCSV(double currentHeadingDegrees, double totalOutput) {
-    /*
-     * if (!m_csvHeaderPrinted) {
-     * System.out.println(
-     * "HDG_CSV,timestamp_s,state,goal_deg,current_deg,error_deg,"
-     * + "kP,kD,p_output,d_approx,total_output,"
-     * + "omega_cmd_radps,omega_actual_radps");
-     * m_csvHeaderPrinted = true;
-     * m_lastErrorDeg = getError();
-     * m_lastTimestamp = Timer.getFPGATimestamp();
-     * }
-     */
-
-    double now = Timer.getFPGATimestamp();
-    double dt = now - m_lastTimestamp;
-    double errorDeg = getError();
-
-    // Approximate P and D contributions
-    double kP = m_pidController.getP();
-    double kD = m_pidController.getD();
-    double pOutput = kP * errorDeg;
-    double dApprox = (dt > 0.001) ? kD * (errorDeg - m_lastErrorDeg) / dt : 0.0;
-
-    double omegaCmd = totalOutput * m_loggingMaxAngularVelocity;
-
-    System.out.printf(
-        "HDG_CSV,%.4f,%s,%.2f,%.2f,%.2f,%.5f,%.5f,%.5f,%.5f,%.5f,%.4f,%.4f%n",
-        now,
-        m_state.toString(),
-        m_goalDegrees,
-        currentHeadingDegrees,
-        errorDeg,
-        kP,
-        kD,
-        pOutput,
-        dApprox,
-        totalOutput,
-        omegaCmd,
-        m_loggingMeasuredOmega);
-
-    m_lastErrorDeg = errorDeg;
-    m_lastTimestamp = now;
-  }
-
   /** Log telemetry data via AdvantageKit. Call this from a subsystem's periodic() method */
   public void logTelemetry(double currentHeadingDegrees) {
     Logger.recordOutput("HeadingController/State", m_state.toString());
@@ -287,5 +202,33 @@ public class SwerveHeadingController {
     Logger.recordOutput("HeadingController/CurrentDeg", currentHeadingDegrees);
     Logger.recordOutput("HeadingController/ErrorDeg", getError());
     Logger.recordOutput("HeadingController/AtGoal", isAtGoal());
+    Logger.recordOutput("HeadingController/ActiveKP", m_pidController.getP());
+    Logger.recordOutput("HeadingController/ActiveKD", m_pidController.getD());
+  }
+
+  /** Log detailed CSV-style telemetry (call from driveWithHeadingLock each loop) */
+  public void logTelemetryDetailed(
+      double currentHeadingDegrees,
+      double totalOutput,
+      double maxAngularVelocity,
+      double measuredOmegaRadPerSec) {
+    double dt = Timer.getFPGATimestamp() - m_lastTimestamp;
+    double errorDeg = getError();
+    double kP = m_pidController.getP();
+    double kD = m_pidController.getD();
+    double pOutput = kP * errorDeg;
+    double dApprox = (dt > 0.001) ? kD * (errorDeg - m_lastErrorDeg) / dt : 0.0;
+    double omegaCmd = totalOutput * maxAngularVelocity;
+
+    Logger.recordOutput("HeadingController/ActiveKP", kP);
+    Logger.recordOutput("HeadingController/ActiveKD", kD);
+    Logger.recordOutput("HeadingController/POutput", pOutput);
+    Logger.recordOutput("HeadingController/DApprox", dApprox);
+    Logger.recordOutput("HeadingController/TotalOutput", totalOutput);
+    Logger.recordOutput("HeadingController/OmegaCmdRadPerSec", omegaCmd);
+    Logger.recordOutput("HeadingController/OmegaActualRadPerSec", measuredOmegaRadPerSec);
+
+    m_lastErrorDeg = errorDeg;
+    m_lastTimestamp = Timer.getFPGATimestamp();
   }
 }

@@ -811,7 +811,6 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
 
     // Pass logging context (measured omega) before update
     double measuredOmega = getState().Speeds.omegaRadiansPerSecond;
-    m_headingController.setLoggingContext(maxAngularVelocity, measuredOmega);
 
     // Calculate rotation output from heading controller (-1 to 1)
     double rotationOutput = m_headingController.update(currentHeadingDegrees);
@@ -826,8 +825,10 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
     // Apply to drivetrain
     setControl(m_fieldCentricRequest.withSpeeds(compensatedSpeeds));
 
-    // Log heading controller telemetry
+    // Log ALL heading controller telemetry to AdvantageKit (.wpilog)
     m_headingController.logTelemetry(currentHeadingDegrees);
+    m_headingController.logTelemetryDetailed(
+        currentHeadingDegrees, rotationOutput, maxAngularVelocity, measuredOmega);
   }
 
   /**
