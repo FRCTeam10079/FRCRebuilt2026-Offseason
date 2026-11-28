@@ -38,23 +38,6 @@ public class SwerveHeadingController {
 
   private double m_goalDegrees = 0.0;
 
-  // ==================== TUNABLE GAINS ====================
-  // Live-tunable via NetworkTables at /Tuning/HeadingController/*. Defaults come from
-  // HeadingControllerConstants so behavior is identical to the original code until a
-  // dashboard value is changed.
-  private static final LoggedTunableNumber snapKp =
-      new LoggedTunableNumber("HeadingController/SnapKp", HeadingControllerConstants.SNAP_KP);
-  private static final LoggedTunableNumber snapKi =
-      new LoggedTunableNumber("HeadingController/SnapKi", HeadingControllerConstants.SNAP_KI);
-  private static final LoggedTunableNumber snapKd =
-      new LoggedTunableNumber("HeadingController/SnapKd", HeadingControllerConstants.SNAP_KD);
-  private static final LoggedTunableNumber maintainKp = new LoggedTunableNumber(
-      "HeadingController/MaintainKp", HeadingControllerConstants.MAINTAIN_KP);
-  private static final LoggedTunableNumber maintainKi = new LoggedTunableNumber(
-      "HeadingController/MaintainKi", HeadingControllerConstants.MAINTAIN_KI);
-  private static final LoggedTunableNumber maintainKd = new LoggedTunableNumber(
-      "HeadingController/MaintainKd", HeadingControllerConstants.MAINTAIN_KD);
-
   // ==================== CSV LOGGING ====================
   private boolean m_csvHeaderPrinted = false;
   private double m_lastErrorDeg = 0.0;
@@ -125,17 +108,6 @@ public class SwerveHeadingController {
    * @return Rotation output (-1 to 1), where positive is counter-clockwise
    */
   public double update(double currentHeadingDegrees) {
-    // Re-apply gains if any tunable value changed on the dashboard
-    LoggedTunableNumber.ifChanged(
-        this.hashCode(),
-        this::updateGains,
-        snapKp,
-        snapKi,
-        snapKd,
-        maintainKp,
-        maintainKi,
-        maintainKd);
-
     // Normalize input to -180 to 180 range
     currentHeadingDegrees = MathUtil.inputModulus(currentHeadingDegrees, -180, 180);
 
@@ -240,7 +212,7 @@ public class SwerveHeadingController {
     m_loggingMaxAngularVelocity = maxAngularVelocity;
     m_loggingMeasuredOmega = measuredOmegaRadPerSec;
   }
-
+  
   /** Print one CSV data line with all heading controller state. */
   private void logCSV(double currentHeadingDegrees, double totalOutput) {
     if (!m_csvHeaderPrinted) {
