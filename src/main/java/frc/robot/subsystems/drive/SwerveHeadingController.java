@@ -8,8 +8,6 @@ import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.wpilibj.Timer;
 import frc.robot.Constants.HeadingControllerConstants;
-import frc.robot.util.LoggedTunableNumber;
-import org.littletonrobotics.junction.LoggedRobot;
 import org.littletonrobotics.junction.Logger;
 
 /**
@@ -40,11 +38,8 @@ public class SwerveHeadingController {
   private double m_goalDegrees = 0.0;
 
   // ==================== CSV LOGGING ====================
-  private boolean m_csvHeaderPrinted = false;
   private double m_lastErrorDeg = 0.0;
   private double m_lastTimestamp = 0.0;
-  private double m_loggingMaxAngularVelocity = 0.0;
-  private double m_loggingMeasuredOmega = 0.0;
 
   /** Creates a new SwerveHeadingController */
   public SwerveHeadingController() {
@@ -114,10 +109,6 @@ public class SwerveHeadingController {
 
     // Handle state machine
     switch (m_state) {
-      case OFF:
-        m_csvHeaderPrinted = false;
-        return 0.0;
-
       case SNAP:
         // Calculate output with high gains
         double snapOutput = m_pidController.calculate(currentHeadingDegrees);
@@ -202,12 +193,6 @@ public class SwerveHeadingController {
     m_pidController.reset();
     m_state = HeadingControllerState.OFF;
     m_goalDegrees = 0.0;
-  }
-
-  /** Set context values needed for CSV logging. Call each loop from driveWithHeadingLock. */
-  public void setLoggingContext(double maxAngularVelocity, double measuredOmegaRadPerSec) {
-    m_loggingMaxAngularVelocity = maxAngularVelocity;
-    m_loggingMeasuredOmega = measuredOmegaRadPerSec;
   }
 
   /** Log telemetry data via AdvantageKit. Call this from a subsystem's periodic() method */
