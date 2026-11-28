@@ -31,17 +31,11 @@ public class HeadingControllerConstants {
   // MA (6328) uses kP=8.0, kD=0.5 with radians. We use the same as a starting
   // point.
 
-  /**
-   * P gain for launch-mode heading control (rad/s output per radian of error).
-   */
+  /** P gain for launch-mode heading control (rad/s output per radian of error). */
   public static final double LAUNCH_KP = 8.2;
 
-  /**
-   * D gain for launch-mode heading control (rad/s output per rad/s velocity
-   * error).
-   */
+  /** D gain for launch-mode heading control (rad/s output per rad/s velocity error). */
   public static final double LAUNCH_KD = 0.7;
 
-  protected HeadingControllerConstants() {
-  }
+  protected HeadingControllerConstants() {}
 }

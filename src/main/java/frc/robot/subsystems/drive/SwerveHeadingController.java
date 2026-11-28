@@ -165,16 +165,16 @@ public class SwerveHeadingController {
     switch (m_state) {
       case SNAP:
         m_pidController.setPID(
-                HeadingControllerConstants.SNAP_KP,
-                HeadingControllerConstants.SNAP_KI,
-                HeadingControllerConstants.SNAP_KD);
+            HeadingControllerConstants.SNAP_KP,
+            HeadingControllerConstants.SNAP_KI,
+            HeadingControllerConstants.SNAP_KD);
         break;
 
       case MAINTAIN:
         m_pidController.setPID(
-                HeadingControllerConstants.MAINTAIN_KP,
-                HeadingControllerConstants.MAINTAIN_KI,
-                HeadingControllerConstants.MAINTAIN_KD);
+            HeadingControllerConstants.MAINTAIN_KP,
+            HeadingControllerConstants.MAINTAIN_KI,
+            HeadingControllerConstants.MAINTAIN_KD);
         break;
 
       case OFF:
@@ -207,8 +207,11 @@ public class SwerveHeadingController {
   }
 
   /** Log detailed CSV-style telemetry (call from driveWithHeadingLock each loop) */
-  public void logTelemetryDetailed(double currentHeadingDegrees, double totalOutput,
-                                    double maxAngularVelocity, double measuredOmegaRadPerSec) {
+  public void logTelemetryDetailed(
+      double currentHeadingDegrees,
+      double totalOutput,
+      double maxAngularVelocity,
+      double measuredOmegaRadPerSec) {
     double dt = Timer.getFPGATimestamp() - m_lastTimestamp;
     double errorDeg = getError();
     double kP = m_pidController.getP();
