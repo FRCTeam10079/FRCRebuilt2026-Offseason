@@ -53,6 +53,9 @@ public class DrivetrainConstants {
   public static final double ALIGN_OFFSET_X_CENTER = -0.50;
   public static final double ALIGN_OFFSET_Y_CENTER = 0.0;
 
+  // 1-meter alignment offset (for stopping 1 meter from tag)
+  public static final double ALIGN_OFFSET_1METER_BACK = -1.0;
+
   // ==================== SHOOT-ON-THE-MOVE ====================
   /**
    * Maximum polar velocity of the ball at the hub (rad/s) during

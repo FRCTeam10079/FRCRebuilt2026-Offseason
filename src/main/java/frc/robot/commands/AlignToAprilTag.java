@@ -67,6 +67,11 @@ public class AlignToAprilTag extends Command {
   private double offsetX = 0;
   private double offsetY = 0;
 
+  // Custom offset parameters (for 1-meter distance)
+  private final double customOffsetX;
+  private final double customOffsetY;
+  private final boolean useCustomOffset;
+
   // Target AprilTag info
   private int targetTagID;
   private boolean tagDetected = false;
@@ -76,7 +81,7 @@ public class AlignToAprilTag extends Command {
   private static final double ALIGN_TIMEOUT_SECONDS = 3.0;
 
   /**
-   * Creates a new AlignToAprilTag command
+   * Creates a new AlignToAprilTag command with offset configuration
    *
    * @param drivetrain The swerve drivetrain subsystem
    * @param vision The vision subsystem
@@ -88,6 +93,9 @@ public class AlignToAprilTag extends Command {
     this.vision = vision;
     this.stateMachine = RobotStateMachine.getInstance();
     this.alignPosition = alignPosition;
+    this.customOffsetX = 0;
+    this.customOffsetY = 0;
+    this.useCustomOffset = false;
 
     // Get constants
     this.speed = DrivetrainConstants.ALIGN_SPEED_MPS;
@@ -116,6 +124,53 @@ public class AlignToAprilTag extends Command {
     addRequirements(drivetrain);
 
     recordEvent("[AlignToAprilTag] Created for " + alignPosition + " position");
+  }
+
+  /**
+   * Creates a new AlignToAprilTag command with custom offset (useful for stopping 1 meter away)
+   *
+   * @param drivetrain The swerve drivetrain subsystem
+   * @param vision The vision subsystem
+   * @param offsetX Offset in X direction from tag (meters)
+   * @param offsetY Offset in Y direction from tag (meters)
+   */
+  public AlignToAprilTag(
+      CommandSwerveDrivetrain drivetrain, Vision vision, double offsetX, double offsetY) {
+    this.drivetrain = drivetrain;
+    this.vision = vision;
+    this.stateMachine = RobotStateMachine.getInstance();
+    this.alignPosition = AlignPosition.CENTER;
+    this.customOffsetX = offsetX;
+    this.customOffsetY = offsetY;
+    this.useCustomOffset = true;
+
+    // Get constants
+    this.speed = DrivetrainConstants.ALIGN_SPEED_MPS;
+    this.positionTolerance = DrivetrainConstants.POSITION_TOLERANCE_METERS;
+    this.yawTolerance = DrivetrainConstants.YAW_TOLERANCE_RADIANS;
+
+    // Initialize PID controllers with values from Constants
+    pidX = new PIDController(
+        DrivetrainConstants.ALIGN_PID_KP,
+        DrivetrainConstants.ALIGN_PID_KI,
+        DrivetrainConstants.ALIGN_PID_KD);
+    pidY = new PIDController(
+        DrivetrainConstants.ALIGN_PID_KP,
+        DrivetrainConstants.ALIGN_PID_KI,
+        DrivetrainConstants.ALIGN_PID_KD);
+    pidRotate = new PIDController(
+        DrivetrainConstants.ALIGN_ROTATION_KP, 0, DrivetrainConstants.ALIGN_ROTATION_KD);
+
+    // Enable continuous input for rotation (-PI to PI are same point)
+    pidRotate.enableContinuousInput(-Math.PI, Math.PI);
+
+    // Create stop request
+    stop = driveRequest.withVelocityX(0).withVelocityY(0).withRotationalRate(0);
+
+    // This command requires the drivetrain
+    addRequirements(drivetrain);
+
+    recordEvent("[AlignToAprilTag] Created with custom offset X=" + offsetX + ", Y=" + offsetY);
   }
 
   /** Convenience constructor for CENTER alignment */
@@ -214,22 +269,28 @@ public class AlignToAprilTag extends Command {
 
     tagDetected = true;
 
-    // Calculate offset based on alignment position
-    // Offsets are relative to the tag's coordinate frame
-    switch (alignPosition) {
-      case LEFT:
-        offsetX = DrivetrainConstants.ALIGN_OFFSET_X_LEFT;
-        offsetY = DrivetrainConstants.ALIGN_OFFSET_Y_LEFT;
-        break;
-      case RIGHT:
-        offsetX = DrivetrainConstants.ALIGN_OFFSET_X_RIGHT;
-        offsetY = DrivetrainConstants.ALIGN_OFFSET_Y_RIGHT;
-        break;
-      case CENTER:
-      default:
-        offsetX = DrivetrainConstants.ALIGN_OFFSET_X_CENTER;
-        offsetY = DrivetrainConstants.ALIGN_OFFSET_Y_CENTER;
-        break;
+    // Calculate offset based on alignment position or custom offset
+    if (useCustomOffset) {
+      offsetX = customOffsetX;
+      offsetY = customOffsetY;
+    } else {
+      // Calculate offset based on alignment position
+      // Offsets are relative to the tag's coordinate frame
+      switch (alignPosition) {
+        case LEFT:
+          offsetX = DrivetrainConstants.ALIGN_OFFSET_X_LEFT;
+          offsetY = DrivetrainConstants.ALIGN_OFFSET_Y_LEFT;
+          break;
+        case RIGHT:
+          offsetX = DrivetrainConstants.ALIGN_OFFSET_X_RIGHT;
+          offsetY = DrivetrainConstants.ALIGN_OFFSET_Y_RIGHT;
+          break;
+        case CENTER:
+        default:
+          offsetX = DrivetrainConstants.ALIGN_OFFSET_X_CENTER;
+          offsetY = DrivetrainConstants.ALIGN_OFFSET_Y_CENTER;
+          break;
+      }
     }
 
     // Target rotation is opposite the tag (facing the tag)
