@@ -47,12 +47,19 @@ public class AlignToAprilTag extends Command {
   private final PIDController pidY;
   private final PIDController pidRotate;
 
-  // Swerve drive request - field centric with velocity control
-  private final SwerveRequest.FieldCentric driveRequest =
-      new SwerveRequest.FieldCentric().withDriveRequestType(DriveRequestType.Velocity);
+  // PID outputs use WPILib's blue-origin field frame. Do not use operator perspective here:
+  // setOperatorPerspectiveForward() rotates operator-relative requests by 180 degrees on Red.
+  private final SwerveRequest.FieldCentric driveRequest = new SwerveRequest.FieldCentric()
+      .withDriveRequestType(DriveRequestType.Velocity)
+      .withForwardPerspective(SwerveRequest.ForwardPerspectiveValue.BlueAlliance);
 
-  // Stop request
-  private final SwerveRequest stop;
+  // Keep this independent from driveRequest; Phoenix requests are mutable.
+  private final SwerveRequest.FieldCentric stop = new SwerveRequest.FieldCentric()
+      .withDriveRequestType(DriveRequestType.Velocity)
+      .withForwardPerspective(SwerveRequest.ForwardPerspectiveValue.BlueAlliance)
+      .withVelocityX(0)
+      .withVelocityY(0)
+      .withRotationalRate(0);
 
   // Target pose to align to
   private Pose2d targetPose;
@@ -117,9 +124,6 @@ public class AlignToAprilTag extends Command {
     // Enable continuous input for rotation (-PI to PI are same point)
     pidRotate.enableContinuousInput(-Math.PI, Math.PI);
 
-    // Create stop request
-    stop = driveRequest.withVelocityX(0).withVelocityY(0).withRotationalRate(0);
-
     // This command requires the drivetrain
     addRequirements(drivetrain);
 
@@ -164,9 +168,6 @@ public class AlignToAprilTag extends Command {
     // Enable continuous input for rotation (-PI to PI are same point)
     pidRotate.enableContinuousInput(-Math.PI, Math.PI);
 
-    // Create stop request
-    stop = driveRequest.withVelocityX(0).withVelocityY(0).withRotationalRate(0);
-
     // This command requires the drivetrain
     addRequirements(drivetrain);
 
@@ -182,6 +183,13 @@ public class AlignToAprilTag extends Command {
   public void initialize() {
     // Start timer
     timer.restart();
+
+    // These command instances are reused by the controller bindings. Clear derivative/integral
+    // history so the previous alignment cannot create a velocity spike on the first loop.
+    pidX.reset();
+    pidY.reset();
+    pidRotate.reset();
+    tagDetected = false;
 
     // Set state machine to vision tracking mode
     stateMachine.setDrivetrainMode(DrivetrainMode.VISION_TRACKING);
@@ -352,6 +360,9 @@ public class AlignToAprilTag extends Command {
     Logger.recordOutput("AlignToAprilTag/ErrorX", pidX.getError());
     Logger.recordOutput("AlignToAprilTag/ErrorY", pidY.getError());
     Logger.recordOutput("AlignToAprilTag/ErrorYaw", Math.toDegrees(pidRotate.getError()));
+    Logger.recordOutput("AlignToAprilTag/CommandedVelocityX", velocities[0]);
+    Logger.recordOutput("AlignToAprilTag/CommandedVelocityY", velocities[1]);
+    Logger.recordOutput("AlignToAprilTag/CommandedOmega", velocities[2]);
 
     // Apply velocities to drivetrain
     drivetrain.setControl(driveRequest
