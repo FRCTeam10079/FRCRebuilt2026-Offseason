@@ -43,8 +43,8 @@ public class DrivetrainConstants {
   public static final double ALIGN_ROTATION_KP = 3.0;
   public static final double ALIGN_ROTATION_KD = 0.02;
 
-  public static final double ALIGN_SPEED_MPS = 3.5;
-  public static final double ALIGN_ROTATION_SPEED = 0.9;
+  public static final double ALIGN_SPEED_MPS = 1.0;
+  public static final double ALIGN_ROTATION_SPEED = 1.0;
 
   public static final double ALIGN_OFFSET_X_LEFT = -0.41;
   public static final double ALIGN_OFFSET_Y_LEFT = 0.13;

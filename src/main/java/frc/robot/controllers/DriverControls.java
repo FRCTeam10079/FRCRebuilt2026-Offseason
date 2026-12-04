@@ -13,6 +13,7 @@ import edu.wpi.first.wpilibj2.command.button.Trigger;
 import frc.robot.Constants;
 import frc.robot.Constants.AlignPosition;
 import frc.robot.commands.AlignToAprilTag;
+import frc.robot.commands.AlignToTagWithDistance;
 import frc.robot.commands.ShootOnTheMoveDrive;
 import frc.robot.commands.ShooterFactory;
 import frc.robot.lib.LaunchCalculator;
